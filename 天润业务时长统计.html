@@ -1,0 +1,611 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>天润融通业务外呼时长统计</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #1d2b45;
+      --muted: #748198;
+      --line: #e4e9f1;
+      --blue: #355de6;
+      --blue-pale: #eff3ff;
+      --surface: #fff;
+      --page: #f4f6fb;
+      --green: #11856f;
+      --red: #bd4148;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--page);
+      color: var(--ink);
+      font: 15px/1.5 "Microsoft YaHei", system-ui, sans-serif;
+    }
+    button, input { font: inherit; }
+    .page { width: min(1180px, 100% - 40px); margin: 40px auto; }
+    .header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 22px;
+    }
+    .eyebrow { color: var(--blue); font-size: 12px; font-weight: 700; letter-spacing: .12em; }
+    h1 { margin: 5px 0 7px; font-size: 29px; letter-spacing: -.03em; }
+    .subtitle { margin: 0; color: var(--muted); }
+    .actions { display: flex; flex-wrap: wrap; gap: 9px; }
+    .button {
+      min-height: 42px;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      padding: 9px 15px;
+      background: var(--blue);
+      color: #fff;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    .button.secondary { border-color: var(--line); background: #fff; color: var(--ink); }
+    .button:disabled { opacity: .48; cursor: not-allowed; }
+    .card { border: 1px solid var(--line); border-radius: 15px; background: var(--surface); box-shadow: 0 8px 26px #20345b08; }
+    .upload {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-height: 82px;
+      padding: 16px 19px;
+      margin-bottom: 15px;
+      transition: outline-color .15s, background .15s;
+    }
+    .upload.dragging { outline: 2px dashed #7d95ef; outline-offset: -5px; background: #fafbff; }
+    .upload-icon {
+      display: grid;
+      flex: 0 0 42px;
+      width: 42px;
+      height: 42px;
+      place-items: center;
+      border-radius: 12px;
+      background: var(--blue-pale);
+      color: var(--blue);
+      font-size: 22px;
+    }
+    .upload-copy strong { display: block; }
+    .upload-copy small { color: var(--muted); }
+    .status { margin-left: auto; color: var(--muted); font-size: 13px; }
+    .status.success { color: var(--green); }
+    .status.error { color: var(--red); }
+    .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; margin: 15px 0; }
+    .stat { min-height: 96px; padding: 16px 18px; }
+    .stat-label { color: var(--muted); font-size: 13px; }
+    .stat-value { margin-top: 4px; font-size: 24px; font-weight: 700; letter-spacing: -.02em; }
+    .stat-unit { margin-left: 5px; color: var(--muted); font-size: 12px; font-weight: 500; }
+    .table-card { overflow: hidden; }
+    .table-header { display: flex; align-items: center; gap: 12px; padding: 16px 18px; border-bottom: 1px solid var(--line); }
+    .table-header h2 { margin: 0 auto 0 0; font-size: 16px; }
+    .search {
+      width: 235px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: 8px 11px;
+      outline: none;
+    }
+    .search:focus { border-color: var(--blue); }
+    .search:disabled { background: #fafbfc; }
+    .result-count, .hint, .foot { color: var(--muted); font-size: 12px; }
+    .hint { padding: 10px 18px; border-bottom: 1px solid var(--line); }
+    .table-scroll { max-height: 62vh; overflow: auto; }
+    table { width: 100%; min-width: 650px; border-collapse: collapse; }
+    th, td { padding: 11px 17px; border-bottom: 1px solid #edf0f5; text-align: right; font-variant-numeric: tabular-nums; }
+    th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: #f9faff;
+      color: #68758e;
+      font-size: 12px;
+      font-weight: 650;
+      user-select: none;
+    }
+    th[data-sort] { cursor: pointer; }
+    th:first-child, td:first-child { width: 60px; text-align: left; }
+    th:nth-child(2), td:nth-child(2) { text-align: left; }
+    td:nth-child(2) { font-weight: 600; }
+    tbody tr:hover { background: #fafbff; }
+    .rank { color: #97a2b5; font-weight: 500 !important; }
+    .empty { padding: 48px 16px; color: var(--muted); text-align: center !important; font-weight: 400 !important; }
+    .foot { padding: 13px 18px; }
+    input[type="file"] { display: none; }
+
+    @media (max-width: 760px) {
+      .page { width: min(100% - 26px, 1180px); margin: 24px auto; }
+      .header { display: block; }
+      .header .actions { margin-top: 15px; }
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .upload { flex-wrap: wrap; }
+      .status { width: 100%; margin-left: 56px; }
+      .table-header { flex-wrap: wrap; }
+      .search { order: 2; width: 100%; }
+      .result-count { order: 3; }
+      h1 { font-size: 25px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="header">
+      <div>
+        <div class="eyebrow">CALL DURATION · ANALYTICS</div>
+        <h1>业务外呼时长统计</h1>
+        <p class="subtitle">导入原始 Excel，自动汇总各业务的秒数与分钟数</p>
+      </div>
+      <div class="actions">
+        <button class="button secondary" id="chooseButton" type="button">选择原始文件</button>
+        <button class="button secondary" id="clearButton" type="button" disabled>清除文件</button>
+        <button class="button" id="exportButton" type="button" disabled>一键导出 CSV</button>
+      </div>
+    </header>
+
+    <section class="card upload" id="dropArea" aria-label="上传 Excel 文件">
+      <div class="upload-icon" aria-hidden="true">↥</div>
+      <div class="upload-copy">
+        <strong>拖入 Excel 文件，或点击“选择原始文件”</strong>
+        <small>支持 .xlsx；文件在浏览器本地处理</small>
+      </div>
+      <div class="status" id="status" role="status">等待导入</div>
+      <input id="fileInput" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+    </section>
+
+    <section class="stats" aria-label="汇总概览">
+      <div class="card stat"><div class="stat-label">业务数</div><div class="stat-value" id="businessCount">—</div></div>
+      <div class="card stat"><div class="stat-label">合计分钟数</div><div class="stat-value" id="totalMinutes">—<span class="stat-unit">分钟</span></div></div>
+      <div class="card stat"><div class="stat-label">纳入记录</div><div class="stat-value" id="includedCount">—</div></div>
+      <div class="card stat"><div class="stat-label">排除的呼入记录</div><div class="stat-value" id="inboundCount">—</div></div>
+    </section>
+
+    <section class="card table-card">
+      <div class="table-header">
+        <h2>各业务汇总</h2>
+        <input class="search" id="searchInput" type="search" placeholder="搜索业务名称" disabled>
+        <span class="result-count" id="resultCount"></span>
+      </div>
+      <div class="hint">统计规则：名称含“呼入”的记录不计入统计；名称末尾的“-白名单”并入对应主业务；分钟数按秒数 ÷ 60 计算。</div>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>排名</th>
+              <th data-sort="name">业务名称 <span></span></th>
+              <th data-sort="seconds">总秒数 <span></span></th>
+              <th data-sort="minutes">总分钟数 <span></span></th>
+              <th data-sort="records">记录数 <span></span></th>
+            </tr>
+          </thead>
+          <tbody id="resultsBody">
+            <tr><td class="empty" colspan="5">导入 Excel 后显示统计结果</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="foot" id="footnote">统计结果默认按总秒数从高到低排序。</div>
+    </section>
+  </main>
+
+  <script>
+    'use strict';
+
+    const elements = {
+      fileInput: document.querySelector('#fileInput'),
+      chooseButton: document.querySelector('#chooseButton'),
+      clearButton: document.querySelector('#clearButton'),
+      exportButton: document.querySelector('#exportButton'),
+      dropArea: document.querySelector('#dropArea'),
+      status: document.querySelector('#status'),
+      searchInput: document.querySelector('#searchInput'),
+      resultsBody: document.querySelector('#resultsBody'),
+      resultCount: document.querySelector('#resultCount'),
+      businessCount: document.querySelector('#businessCount'),
+      totalMinutes: document.querySelector('#totalMinutes'),
+      includedCount: document.querySelector('#includedCount'),
+      inboundCount: document.querySelector('#inboundCount'),
+      footnote: document.querySelector('#footnote'),
+    };
+
+    const state = {
+      businesses: [],
+      fileName: '业务时长统计',
+      sortBy: 'seconds',
+      sortDirection: -1,
+      inboundExcluded: 0,
+      includedRecords: 0,
+    };
+
+    const integerFormat = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 0 });
+    const minuteFormat = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 });
+
+    function setStatus(message, kind = '') {
+      elements.status.textContent = message;
+      elements.status.className = `status ${kind}`.trim();
+    }
+
+    function formatInteger(value) {
+      return integerFormat.format(value);
+    }
+
+    function formatMinutes(seconds) {
+      return minuteFormat.format(seconds / 60);
+    }
+
+    function resetResults() {
+      state.businesses = [];
+      state.fileName = '业务时长统计';
+      state.inboundExcluded = 0;
+      state.includedRecords = 0;
+      elements.businessCount.textContent = '—';
+      elements.totalMinutes.innerHTML = '—<span class="stat-unit">分钟</span>';
+      elements.includedCount.textContent = '—';
+      elements.inboundCount.textContent = '—';
+      elements.resultCount.textContent = '';
+      elements.footnote.textContent = '统计结果默认按总秒数从高到低排序。';
+      renderTable();
+    }
+
+    function clearFile() {
+      elements.fileInput.value = '';
+      elements.searchInput.value = '';
+      elements.searchInput.disabled = true;
+      elements.clearButton.disabled = true;
+      elements.exportButton.disabled = true;
+      resetResults();
+      setStatus('等待导入');
+    }
+
+    function bytesToText(bytes) {
+      return new TextDecoder('utf-8').decode(bytes);
+    }
+
+    function findZipDirectory(view, bytes) {
+      const minOffset = Math.max(0, bytes.length - 65558);
+      for (let offset = bytes.length - 22; offset >= minOffset; offset -= 1) {
+        if (view.getUint32(offset, true) === 0x06054b50) return offset;
+      }
+      throw new Error('文件不是有效的 XLSX 工作簿');
+    }
+
+    async function readZipEntries(buffer) {
+      const bytes = new Uint8Array(buffer);
+      const view = new DataView(buffer);
+      const directoryOffset = findZipDirectory(view, bytes);
+      const entryCount = view.getUint16(directoryOffset + 10, true);
+      let position = view.getUint32(directoryOffset + 16, true);
+      const entries = new Map();
+
+      for (let index = 0; index < entryCount; index += 1) {
+        if (view.getUint32(position, true) !== 0x02014b50) {
+          throw new Error('Excel 文件目录解析失败');
+        }
+        const method = view.getUint16(position + 10, true);
+        const compressedSize = view.getUint32(position + 20, true);
+        const nameLength = view.getUint16(position + 28, true);
+        const extraLength = view.getUint16(position + 30, true);
+        const commentLength = view.getUint16(position + 32, true);
+        const localOffset = view.getUint32(position + 42, true);
+        const nameStart = position + 46;
+        const name = bytesToText(bytes.subarray(nameStart, nameStart + nameLength));
+
+        const localNameLength = view.getUint16(localOffset + 26, true);
+        const localExtraLength = view.getUint16(localOffset + 28, true);
+        const dataStart = localOffset + 30 + localNameLength + localExtraLength;
+        const compressed = bytes.subarray(dataStart, dataStart + compressedSize);
+        let content;
+
+        if (method === 0) {
+          content = compressed;
+        } else if (method === 8) {
+          if (!('DecompressionStream' in window)) {
+            throw new Error('请使用最新版 Chrome 或 Edge 打开此页面');
+          }
+          const stream = new Blob([compressed])
+            .stream()
+            .pipeThrough(new DecompressionStream('deflate-raw'));
+          content = new Uint8Array(await new Response(stream).arrayBuffer());
+        } else {
+          throw new Error('暂不支持此 Excel 压缩格式');
+        }
+
+        entries.set(name, bytesToText(content));
+        position += 46 + nameLength + extraLength + commentLength;
+      }
+      return entries;
+    }
+
+    function parseXml(source) {
+      const document = new DOMParser().parseFromString(source, 'application/xml');
+      if (document.querySelector('parsererror')) throw new Error('Excel 文件内容无法解析');
+      return document;
+    }
+
+    function elementText(element) {
+      return [...element.getElementsByTagNameNS('*', 't')]
+        .map(part => part.textContent || '')
+        .join('');
+    }
+
+    function normalizeWorkbookPath(target) {
+      if (target.startsWith('/')) return target.slice(1);
+      const pathParts = (`xl/${target}`).split('/');
+      const normalized = [];
+      for (const part of pathParts) {
+        if (part === '..') normalized.pop();
+        else if (part && part !== '.') normalized.push(part);
+      }
+      return normalized.join('/');
+    }
+
+    function columnNumber(cellReference) {
+      const letters = cellReference.match(/[A-Z]+/i)?.[0]?.toUpperCase();
+      if (!letters) throw new Error('Excel 单元格地址无法解析');
+      let number = 0;
+      for (const letter of letters) number = number * 26 + letter.charCodeAt(0) - 64;
+      return number - 1;
+    }
+
+    async function readWorksheet(buffer) {
+      const files = await readZipEntries(buffer);
+      const workbookXml = files.get('xl/workbook.xml');
+      const relationshipsXml = files.get('xl/_rels/workbook.xml.rels');
+      if (!workbookXml || !relationshipsXml) throw new Error('找不到 Excel 工作簿结构');
+
+      const workbook = parseXml(workbookXml);
+      const relationships = parseXml(relationshipsXml);
+      const firstSheet = workbook.getElementsByTagNameNS('*', 'sheet')[0];
+      if (!firstSheet) throw new Error('工作簿中没有工作表');
+
+      const relationshipId = firstSheet.getAttribute('r:id');
+      const relation = [...relationships.getElementsByTagNameNS('*', 'Relationship')]
+        .find(item => item.getAttribute('Id') === relationshipId);
+      if (!relation) throw new Error('找不到工作表数据');
+
+      const sheetPath = normalizeWorkbookPath(relation.getAttribute('Target'));
+      const sheetXml = files.get(sheetPath);
+      if (!sheetXml) throw new Error('工作表数据缺失');
+
+      const sharedXml = files.get('xl/sharedStrings.xml');
+      const sharedStrings = sharedXml
+        ? [...parseXml(sharedXml).getElementsByTagNameNS('*', 'si')].map(elementText)
+        : [];
+      const sheet = parseXml(sheetXml);
+      const sheetData = sheet.getElementsByTagNameNS('*', 'sheetData')[0];
+      if (!sheetData) throw new Error('工作表中没有数据');
+
+      return [...sheetData.children]
+        .filter(row => row.localName === 'row')
+        .map(row => {
+          const values = [];
+          for (const cell of [...row.children]) {
+            if (cell.localName !== 'c') continue;
+            const index = columnNumber(cell.getAttribute('r'));
+            const type = cell.getAttribute('t');
+            const valueNode = cell.getElementsByTagNameNS('*', 'v')[0];
+            const value = valueNode?.textContent ?? '';
+            if (type === 's') values[index] = sharedStrings[Number(value)] ?? '';
+            else if (type === 'inlineStr') values[index] = elementText(cell);
+            else values[index] = value;
+          }
+          return values;
+        });
+    }
+
+    function findColumns(rows) {
+      for (let rowIndex = 0; rowIndex < Math.min(rows.length, 30); rowIndex += 1) {
+        const headers = rows[rowIndex].map(value => String(value ?? '').trim());
+        const name = headers.findIndex(value => ['网关名称', '业务名称'].includes(value));
+        const duration = headers.findIndex(value => ['时长总计', '总秒数', '外呼时长'].includes(value));
+        if (name >= 0 && duration >= 0) return { rowIndex, name, duration };
+      }
+      throw new Error('没有找到“网关名称”和“时长总计”列');
+    }
+
+    function aggregateRows(rows, columns) {
+      const businesses = new Map();
+      let includedRecords = 0;
+      let inboundExcluded = 0;
+
+      for (const row of rows.slice(columns.rowIndex + 1)) {
+        const originalName = String(row[columns.name] ?? '').trim();
+        const rawSeconds = String(row[columns.duration] ?? '').replace(/,/g, '').trim();
+        if (!originalName || !rawSeconds) continue;
+
+        const seconds = Number(rawSeconds);
+        if (!Number.isFinite(seconds)) continue;
+        if (originalName.includes('呼入')) {
+          inboundExcluded += 1;
+          continue;
+        }
+
+        const businessName = originalName
+          .replace(/\s+/g, ' ')
+          .replace(/-白名单$/, '')
+          .trim();
+        if (!businessName) continue;
+
+        const business = businesses.get(businessName) || {
+          name: businessName,
+          seconds: 0,
+          records: 0,
+        };
+        business.seconds += seconds;
+        business.records += 1;
+        businesses.set(businessName, business);
+        includedRecords += 1;
+      }
+
+      return {
+        businesses: [...businesses.values()].map(item => ({
+          ...item,
+          minutes: item.seconds / 60,
+        })),
+        includedRecords,
+        inboundExcluded,
+      };
+    }
+
+    async function importWorkbook(file) {
+      resetResults();
+      elements.searchInput.value = '';
+      elements.searchInput.disabled = true;
+      elements.exportButton.disabled = true;
+      elements.clearButton.disabled = false;
+      setStatus('正在读取…');
+
+      try {
+        const rows = await readWorksheet(await file.arrayBuffer());
+        const columns = findColumns(rows);
+        const result = aggregateRows(rows, columns);
+        if (!result.includedRecords) throw new Error('没有读到可统计的业务记录');
+
+        state.businesses = result.businesses;
+        state.includedRecords = result.includedRecords;
+        state.inboundExcluded = result.inboundExcluded;
+        state.fileName = file.name.replace(/\.xlsx?$/i, '') || '业务时长统计';
+        state.sortBy = 'seconds';
+        state.sortDirection = -1;
+
+        const totalSeconds = state.businesses.reduce((sum, item) => sum + item.seconds, 0);
+        elements.businessCount.textContent = formatInteger(state.businesses.length);
+        elements.totalMinutes.innerHTML = `${formatMinutes(totalSeconds)}<span class="stat-unit">分钟</span>`;
+        elements.includedCount.textContent = formatInteger(state.includedRecords);
+        elements.inboundCount.textContent = formatInteger(state.inboundExcluded);
+        elements.searchInput.disabled = false;
+        elements.exportButton.disabled = false;
+        elements.footnote.textContent = `来源：${file.name} · 纳入 ${formatInteger(state.includedRecords)} 条记录，排除呼入 ${formatInteger(state.inboundExcluded)} 条。`;
+        setStatus('统计完成', 'success');
+        renderTable();
+      } catch (error) {
+        resetResults();
+        elements.clearButton.disabled = false;
+        setStatus(error.message || '读取失败', 'error');
+        elements.footnote.textContent = '请确认文件为未加密的 .xlsx，并包含业务名称和时长列。';
+      }
+    }
+
+    function sortedBusinesses(source) {
+      return [...source].sort((left, right) => {
+        if (state.sortBy === 'name') {
+          return left.name.localeCompare(right.name, 'zh-CN') * state.sortDirection;
+        }
+        return (left[state.sortBy] - right[state.sortBy]) * state.sortDirection;
+      });
+    }
+
+    function renderTable() {
+      const query = elements.searchInput.value.trim().toLowerCase();
+      const matches = state.businesses.filter(item => item.name.toLowerCase().includes(query));
+      const rows = sortedBusinesses(matches);
+      elements.resultCount.textContent = state.businesses.length
+        ? `显示 ${formatInteger(rows.length)} / ${formatInteger(state.businesses.length)} 项`
+        : '';
+      elements.resultsBody.replaceChildren();
+
+      if (!rows.length) {
+        const row = document.createElement('tr');
+        const cell = document.createElement('td');
+        cell.colSpan = 5;
+        cell.className = 'empty';
+        cell.textContent = state.businesses.length ? '没有匹配的业务' : '导入 Excel 后显示统计结果';
+        row.append(cell);
+        elements.resultsBody.append(row);
+        return;
+      }
+
+      rows.forEach((business, index) => {
+        const row = document.createElement('tr');
+        const values = [
+          formatInteger(index + 1),
+          business.name,
+          formatInteger(business.seconds),
+          formatMinutes(business.seconds),
+          formatInteger(business.records),
+        ];
+        values.forEach((value, cellIndex) => {
+          const cell = document.createElement('td');
+          cell.textContent = value;
+          if (cellIndex === 0) cell.className = 'rank';
+          row.append(cell);
+        });
+        elements.resultsBody.append(row);
+      });
+
+      document.querySelectorAll('th[data-sort]').forEach(header => {
+        const indicator = header.querySelector('span');
+        indicator.textContent = header.dataset.sort === state.sortBy
+          ? (state.sortDirection === 1 ? ' ↑' : ' ↓')
+          : '';
+      });
+    }
+
+    function exportCsv() {
+      const rows = sortedBusinesses(state.businesses);
+      const csvCell = value => `"${String(value).replace(/"/g, '""')}"`;
+      const lines = [
+        ['排名', '业务名称', '总秒数', '总分钟数', '记录数'],
+        ...rows.map((item, index) => [
+          index + 1,
+          item.name,
+          item.seconds,
+          Number(item.minutes.toFixed(2)),
+          item.records,
+        ]),
+      ].map(row => row.map(csvCell).join(','));
+      const file = new Blob([`\ufeff${lines.join('\r\n')}`], {
+        type: 'text/csv;charset=utf-8',
+      });
+      const url = URL.createObjectURL(file);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${state.fileName}_业务时长统计.csv`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    elements.chooseButton.addEventListener('click', () => elements.fileInput.click());
+    elements.fileInput.addEventListener('change', () => {
+      const file = elements.fileInput.files?.[0];
+      if (file) importWorkbook(file);
+    });
+    elements.clearButton.addEventListener('click', clearFile);
+    elements.exportButton.addEventListener('click', exportCsv);
+    elements.searchInput.addEventListener('input', renderTable);
+
+    document.querySelectorAll('th[data-sort]').forEach(header => {
+      header.addEventListener('click', () => {
+        const key = header.dataset.sort;
+        if (state.sortBy === key) state.sortDirection *= -1;
+        else {
+          state.sortBy = key;
+          state.sortDirection = key === 'name' ? 1 : -1;
+        }
+        renderTable();
+      });
+    });
+
+    elements.dropArea.addEventListener('dragover', event => {
+      event.preventDefault();
+      elements.dropArea.classList.add('dragging');
+    });
+    elements.dropArea.addEventListener('dragleave', () => {
+      elements.dropArea.classList.remove('dragging');
+    });
+    elements.dropArea.addEventListener('drop', event => {
+      event.preventDefault();
+      elements.dropArea.classList.remove('dragging');
+      const file = event.dataTransfer.files?.[0];
+      if (file) {
+        elements.fileInput.value = '';
+        importWorkbook(file);
+      }
+    });
+  </script>
+</body>
+</html>
